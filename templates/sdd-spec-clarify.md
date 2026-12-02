@@ -15,10 +15,15 @@ paso anterior es correcta; no garantiza independencia entre modelos o revisores.
    una preferencia técnica con una necesidad del usuario?
 4. **Trazabilidad**: ¿se preservó la intención original y cada RF/RB tiene escenarios
    suficientes según riesgo, sin introducir propuestas no aceptadas?
+5. **Completitud de dominio y dependencias**: ¿cada entidad referenciada tiene origen
+   de datos claro (CRUD en este módulo, módulo previo o catálogo fijo/seed),
+   cardinalidad definida, política explícita de borrado/desactivación y dependencias
+   con otros módulos sin cabos sueltos?
 
-Examinar permisos, datos, reglas, estados, concurrencia, catálogos vacíos, errores,
-recuperación, integraciones, navegación, accesibilidad y compatibilidad cuando
-apliquen. Diferenciar consecuencias necesarias de políticas opcionales.
+Examinar permisos (incluyendo SO si es nativo), datos, reglas, estados, concurrencia,
+catálogos vacíos, errores, recuperación, offline, integraciones, navegación,
+accesibilidad y compatibilidad cuando apliquen. Diferenciar consecuencias necesarias
+de políticas opcionales.
 
 ## Hallazgos y actuación
 

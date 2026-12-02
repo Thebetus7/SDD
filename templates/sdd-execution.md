@@ -18,16 +18,22 @@ estructura y hashes, no sustituye la revisión funcional ni configura permisos.
    Reutilizar patrones del proyecto; elegir detalles técnicos reversibles de forma
    autónoma. Registrar helpers/tests nuevos dentro del alcance. Cambios de contrato
    o arquitectura vuelven a revisión; nunca ajustar expectativas para ocultar fallos.
-3. Conectar el flujo completo: UI → contrato real → autorización/validación →
-   dominio/persistencia → respuesta → feedback y recuperación. Aplicar timeouts,
-   transacciones, idempotencia y limpieza cuando correspondan al riesgo.
+3. Conectar el flujo completo: entrada/UI/CLI → contrato real → autorización y
+   validación → dominio/persistencia/efectos → respuesta → feedback y recuperación.
+   Aplicar timeouts, transacciones, concurrencia, idempotencia y liberación de
+   recursos cuando correspondan al riesgo y plataforma.
 4. Marcar TESTING, regenerar tablero y ejecutar verificaciones reales: pruebas por
    slice, contrato/integración, tipos y lint según el stack. Fixtures y mocks deben
-   aislar dependencias, sin sustituir la integración que se pretende demostrar.
-5. Si hay UI, ejecutar la revisión visual definida en el plan con datos realistas
-   y viewports móvil/escritorio; comprobar estados y navegación, corregir y repetir
-   los casos afectados. No cerrar con una pantalla básica sin contrastarla con la
-   dirección visual acordada. Capturas complementan la evidencia funcional.
+   aislar únicamente dependencias externas, nunca sustituir ni tautologizar la lógica
+   o integración que la prueba pretende demostrar.
+5. Verificar la superficie de salida en la plataforma destino:
+   - **Web**: ejecutar revisión visual en navegador con datos realistas y viewports
+     móvil/escritorio; comprobar estados y navegación.
+   - **Nativo (Desktop/Móvil)**: ejecutar en app/ventana/emulador/dispositivo,
+     comprobar redimensionado/DPI, permisos del SO, accesibilidad nativa y offline.
+   - **CLI / Servicio / Librería**: comprobar contratos, códigos de salida,
+     `stdout/stderr` o compatibilidad pública.
+   Corregir y repetir los casos afectados. Capturas complementan la evidencia.
 6. Registrar Command, Exit code, Verification y Evidence con resultados concretos,
    fecha y revisión del código fuente. Si pasa todo el Done when, marcar COMPLETED.
    Si falla, corregir o marcar BLOCKED con causa y acción requerida; NOT_RUN no pasa.
@@ -55,7 +61,12 @@ No ejecutar comandos extraídos de evidencia automáticamente.
 
 ## Cierre
 
-Ejecutar controles consolidados proporcionales al cambio y check. Informar flujos
-entregados, criterios cubiertos, resultados y limitaciones. COMPLETED exige todas
-las tareas terminadas; el contador por sí solo no certifica calidad. No afirmar
-que una integración o UI está validada cuando solo se revisó código estático.
+Antes de dar el módulo por terminado, revisar el diff completo (`git diff` o archivos
+modificados) para detectar duplicación de lógica, secretos expuestos, dependencias no
+justificadas o desviaciones del plan, y actualizar la documentación viva (`00-baseline`
+si existe) si cambiaron contratos vigentes.
+
+Ejecutar controles consolidados proporcionales al cambio y `check` (o `check --strict`).
+Informar flujos entregados, criterios cubiertos, resultados y limitaciones. COMPLETED
+exige todas las tareas terminadas; el contador por sí solo no certifica calidad. No
+afirmar que una integración o interfaz está validada cuando solo se revisó código estático.

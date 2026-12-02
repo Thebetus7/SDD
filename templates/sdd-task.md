@@ -9,7 +9,9 @@ su origen; no inventar tareas vagas para ocultarlo. Este workflow edita tasks.md
 Crear tareas coherentes por vertical slices, cada una con resultado comprobable.
 Tipos: SETUP, IMPL, TEST y VERIFY. Una tarea puede cubrir varios requisitos. No
 fragmentar imports/archivos en microtareas ni encadenar dependencias artificiales.
-Incluir validación de integración y UI renderizada cuando corresponda.
+Cubrir cada `PLAN-*`, `RF-*` y `SC-*` activo (sin dejar requisitos huérfanos) e
+incluir validación de integración y verificación en plataforma destino (UI web o
+nativa, salida CLI o contrato) cuando corresponda.
 
 Usar IDs únicos y estables T1.1, T1.2, T2.1... ordenados por dependencia. En una
 regeneración conservar historial y evidencia; ajustar solo trabajo afectado. Las
@@ -86,6 +88,8 @@ python3 .sdd/tools/sdd_validate.py check docs/specs/XX-feature
 ```
 
 `progress` coloca al inicio métricas, registro resumido con evidencia y checklist.
-`check` verifica sincronización, IDs, dependencias, evidencia y hashes de entradas.
-Si Python no está disponible, informar el requisito; no afirmar validación
-mecánica. Guardar el documento y señalar qué revisión queda pendiente.
+`check` verifica sincronización, IDs, dependencias, cobertura bidireccional de `PLAN`,
+`RF` y `SC`, evidencia y hashes de entradas (incluyendo `Depends-Modules` si aplica).
+Usar `check --strict` para exigir además cobertura de `RB-*` y al menos una tarea
+`TEST` o `VERIFY` por cada `SC`. Si Python no está disponible, informar el requisito;
+no afirmar validación mecánica. Guardar el documento y señalar qué revisión queda pendiente.

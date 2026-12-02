@@ -12,6 +12,12 @@ STATES = ('PENDING', 'IN_PROGRESS', 'TESTING', 'COMPLETED', 'BLOCKED')
 SYMBOL = dict(zip(STATES, (' ', '/', '?', 'x', '!')))
 TASK = re.compile(r'^### (T[1-9]\d*\.[1-9]\d*) (.+)$', re.M)
 FIELD = re.compile(r'^\*\*([^*\n]+):\*\*[ \t]*(.*?)[ \t]*$', re.M)
+ID_RE = re.compile(r'\b(PLAN-\d+|RF-\d+\.\d+|SC-\d+\.\d+\.\d+|RB-\d+)\b')
+RETIRED_LINE = re.compile(
+    r'\b(?:RETIRAD[OA]S?|RETIRED|SUPERSEDED|OBSOLET[OA]S?|CANCELAD[OA]S?|DESCARTAD[OA]S?|SUSTITUID[OA]S?)\b|Superseded by:',
+    re.I,
+)
+NONE_VALUES = {'', '—', '-', 'ninguno', 'none', 'n/a'}
 
 
 class Invalid(ValueError):
@@ -30,6 +36,12 @@ def read(path):
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def optional_meta(text, key):
+    values = re.findall(r'^' + re.escape(key) + r':[ \t]*(\S.*?)[ \t]*$', text, re.M)
+    require(len(values) <= 1, f'Metadato duplicado: {key}')
+    return values[0] if values else None
 
 
 def meta(text, key):
@@ -65,7 +77,9 @@ def parse_tasks(text):
         ident, title = match.groups()
         require(ident not in seen, f'ID de tarea duplicado: {ident}')
         seen.add(ident)
-        require(re.match(r'\[(SETUP|IMPL|TEST|VERIFY)\] .+', title), f'{ident}: tipo inválido')
+        type_match = re.match(r'\[(SETUP|IMPL|TEST|VERIFY)\] .+', title)
+        require(type_match, f'{ident}: tipo inválido')
+        task_type = type_match.group(1)
         # Only task fields before the next task or next level-2 section belong here.
         block = text[match.end():matches[i + 1].start() if i + 1 < len(matches) else len(text)]
         block = re.split(r'^## ', block, maxsplit=1, flags=re.M)[0]
@@ -91,7 +105,7 @@ def parse_tasks(text):
         if fields['Status'] == 'BLOCKED':
             for key in ('Blocker', 'Source', 'Required action'):
                 require(key in fields and concrete(fields[key]), f'{ident}: falta {key} del bloqueo')
-        tasks.append(dict(id=ident, title=title, deps=deps, fields=fields))
+        tasks.append(dict(id=ident, title=title, type=task_type, deps=deps, fields=fields))
     by_id = {t['id']: t for t in tasks}
     for index, task in enumerate(tasks):
         for dep in task['deps']:
@@ -151,6 +165,55 @@ def approved(path):
     return text
 
 
+def extract_active_ids(text):
+    """Extract active PLAN/RF/SC/RB IDs, ignoring fenced code blocks and retired lines."""
+    stripped = re.sub(r'```.*?```', '', text, flags=re.S)
+    stripped = re.sub(r'<!--.*?-->', '', stripped, flags=re.S)
+    ids = set()
+    for line in stripped.splitlines():
+        if RETIRED_LINE.search(line):
+            continue
+        ids.update(ID_RE.findall(line))
+    return ids
+
+
+def depends_modules_digest(module, plan_text):
+    """Resolve Depends-Modules entries to a deterministic sorted 'mod=sha' string."""
+    raw = optional_meta(plan_text, 'Depends-Modules')
+    if raw is None:
+        return ''
+    cleaned = raw.strip(' `').lower()
+    if cleaned in NONE_VALUES:
+        return ''
+    require(not re.search(r'pendiente|pending|<[^>]+>', raw, re.I),
+            'plan.md: Depends-Modules contiene marcador pendiente')
+    items = [item.strip(' `') for item in raw.split(',') if item.strip(' `')]
+    require(items, 'plan.md: Depends-Modules vacío o inválido')
+    require(len(items) == len(set(items)), 'plan.md: módulos repetidos en Depends-Modules')
+    base = module.resolve().parent
+    current_name = module.resolve().name
+    entries = []
+    for name in sorted(items):
+        require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', name),
+                f'plan.md: nombre inválido en Depends-Modules: {name}')
+        require(name != current_name, f'plan.md: autodependencia inválida en Depends-Modules: {name}')
+        dep_dir = (base / name).resolve()
+        require(dep_dir.parent == base and dep_dir.is_dir(),
+                f'plan.md: módulo dependiente inexistente: {name}')
+        spec_path = dep_dir / 'spec.md'
+        baseline_path = dep_dir / '00_INDICE_BASELINE.md'
+        if spec_path.is_file():
+            approved(spec_path)
+            target = spec_path
+        elif name == '00-baseline' and baseline_path.is_file():
+            read(baseline_path)
+            target = baseline_path
+        else:
+            raise Invalid(f'plan.md: falta spec.md aprobado en módulo dependiente {name}')
+        entries.append(f'{name}={sha(target)}')
+    return ', '.join(entries)
+
+
 def plan_inputs(module):
     return {'Spec-SHA256': module / 'spec.md',
             'Constitution-SHA256': module.parent.parent / 'constitution.md'}
@@ -161,6 +224,13 @@ def check_plan(module):
     for key, path in plan_inputs(module).items():
         approved(path)
         require(meta(text, key) == sha(path), f'plan.md: entrada modificada {path.name}; revisar y bind plan')
+    expected_deps = depends_modules_digest(module, text)
+    actual_deps = optional_meta(text, 'Depends-Modules-SHA256')
+    if expected_deps:
+        require(actual_deps == expected_deps,
+                'plan.md: módulo dependiente modificado o sin vincular; revisar impacto y bind plan')
+    elif actual_deps is not None and actual_deps.strip().lower() not in NONE_VALUES:
+        require(False, 'plan.md: Depends-Modules-SHA256 desactualizado; revisar y bind plan')
     return text
 
 
@@ -170,16 +240,23 @@ def bind(module, artifact):
     if artifact == 'plan':
         approved(target)
         inputs = plan_inputs(module)
+        expected_deps = depends_modules_digest(module, text)
     else:
         check_plan(module)
         inputs = {'Spec-SHA256': module / 'spec.md', 'Plan-SHA256': module / 'plan.md'}
+        expected_deps = ''
     for key, path in inputs.items():
         approved(path)
         text = set_meta(text, key, sha(path))
+    if artifact == 'plan':
+        if expected_deps:
+            text = set_meta(text, 'Depends-Modules-SHA256', expected_deps)
+        elif optional_meta(text, 'Depends-Modules-SHA256') is not None:
+            text = set_meta(text, 'Depends-Modules-SHA256', '—')
     target.write_text(text, encoding='utf-8')
 
 
-def check_module(module):
+def check_module(module, strict=False):
     plan = check_plan(module)
     text = read(module / 'tasks.md')
     require(re.fullmatch(r'[1-9]\d*', meta(text, 'Version')), 'tasks.md: Version debe ser entero positivo')
@@ -188,12 +265,28 @@ def check_module(module):
     require(text == with_progress(text), 'Tablero desactualizado: ejecutar progress tasks.md')
     task_list = parse_tasks(text)
     spec = read(module / 'spec.md')
-    known = set(re.findall(r'\b(?:PLAN-\d+|RF-\d+\.\d+|SC-\d+\.\d+\.\d+|RB-\d+)\b', plan + '\n' + spec))
+    known = set(ID_RE.findall(plan + '\n' + spec))
+    covered = set()
+    tested_sc = set()
     for task in task_list:
-        refs = re.findall(r'\b(?:PLAN-\d+|RF-\d+\.\d+|SC-\d+\.\d+\.\d+|RB-\d+)\b',
-                          task['fields']['Traceability'])
+        refs = ID_RE.findall(task['fields']['Traceability'])
         require(refs, f"{task['id']}: trazabilidad sin IDs")
         require(set(refs) <= known, f"{task['id']}: referencias inexistentes {set(refs) - known}")
+        covered.update(refs)
+        if task['type'] in ('TEST', 'VERIFY'):
+            tested_sc.update(ref for ref in refs if ref.startswith('SC-'))
+    active = extract_active_ids(plan) | extract_active_ids(spec)
+    required_core = {item for item in active if item.startswith(('PLAN-', 'RF-', 'SC-'))}
+    missing_core = sorted(required_core - covered)
+    require(not missing_core, f'IDs sin cobertura en tasks.md: {", ".join(missing_core)}')
+    if strict:
+        required_rb = {item for item in active if item.startswith('RB-')}
+        missing_rb = sorted(required_rb - covered)
+        require(not missing_rb, f'Reglas RB sin cobertura en tasks.md (--strict): {", ".join(missing_rb)}')
+        required_sc = {item for item in active if item.startswith('SC-')}
+        untested_sc = sorted(required_sc - tested_sc)
+        require(not untested_sc,
+                f'Criterios SC sin tarea TEST o VERIFY (--strict): {", ".join(untested_sc)}')
 
 
 def main(argv=None):
@@ -204,6 +297,8 @@ def main(argv=None):
     progress.add_argument('--check', action='store_true', help='Solo comprobar, sin escribir')
     check = sub.add_parser('check', help='Verificar módulo, tablero y entradas aprobadas')
     check.add_argument('path', type=Path)
+    check.add_argument('--strict', action='store_true',
+                       help='Exigir también cobertura de RB-* y tarea TEST/VERIFY por cada SC-*')
     binding = sub.add_parser('bind', help='Vincular entradas DESPUÉS de revisión humana/agente')
     binding.add_argument('path', type=Path)
     binding.add_argument('--artifact', choices=('plan', 'tasks'), required=True)
@@ -219,7 +314,7 @@ def main(argv=None):
         elif args.command == 'bind':
             bind(args.path, args.artifact)
         else:
-            check_module(args.path)
+            check_module(args.path, strict=args.strict)
         print(f'OK: {args.command} {args.path}')
         return 0
     except (Invalid, OSError) as exc:

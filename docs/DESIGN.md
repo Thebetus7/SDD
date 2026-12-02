@@ -18,10 +18,12 @@ generado son decisiones propias para resolver los problemas observados por el
 autor. Su eficacia debe medirse en ejecuciones representativas. No se atribuyen
 estos mecanismos concretos a las empresas citadas.
 
-Se conserva la inferencia en seis dimensiones del generador asistido y la
+Se amplía la inferencia de seis a siete dimensiones para cubrir explícitamente
+completitud de dominio, relaciones foráneas y CRUDs implícitos, además de la
 formalización EARS/Gherkin. Se centralizan las reglas repetidas y se retiran
-prescripciones estéticas universales. Se mantiene la protección del alcance sin
-exigir aprobación para helpers o detalles técnicos reversibles.
+prescripciones estéticas universales. Las plantillas adoptan un perfil adaptable a
+desarrollo Web, Nativo (Desktop/Móvil) y CLI/Servicios, con criterios condicionales de
+diagramas (p. ej. `classDiagram` solo en OOP complejo) y trazabilidad bidireccional.
 
 El instalador requiere Python 3.9+ para compartir la lógica entre plataformas y
 usar el mismo validador. Las copias permiten recuperar archivos anteriores; no

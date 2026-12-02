@@ -21,12 +21,15 @@ Marca claramente lo observado, lo acordado, lo deducido y lo propuesto.
 1. **HECHO**: está en una fuente verificable o ya fue acordado. Aplicarlo y citar
    la ruta o decisión; no volver a preguntar.
 2. **DERIVADO**: consecuencia necesaria de requisitos aceptados. Incorporarla,
-   registrar el requisito de origen y explicar el razonamiento. Si hay dos
-   resultados de negocio válidos, deja de ser una consecuencia necesaria.
+   registrar el requisito de origen y explicar el razonamiento. Incluye invariantes
+   estructurales mínimas (p. ej. evitar registros huérfanos en relaciones foráneas).
+   Si hay dos resultados de negocio válidos (p. ej. restringir vs cascada vs baja
+   lógica), deja de ser consecuencia necesaria y pasa a propuesta o bloqueo.
 3. **TÉCNICO**: decisión reversible dentro del alcance y arquitectura aprobados.
    Resolverla con los patrones existentes y registrar el criterio cuando afecte
    mantenimiento, integración o pruebas. Evitar consultas por detalles rutinarios.
-4. **PROPUESTA**: agrega capacidad o elige una política de negocio. Presentar el
+4. **PROPUESTA**: agrega capacidad o elige una política de negocio (p. ej. CRUD o
+   administración de una entidad relacionada no pedida explícitamente). Presentar
    beneficio, coste y alternativas; necesita aceptación explícita para ser requisito.
 5. **BLOQUEO**: falta información que cambia alcance, seguridad, contratos públicos,
    datos o comportamiento de negocio. Preguntar lo mínimo para resolverlo.
@@ -93,23 +96,27 @@ comportamientos afectados; una prueba antigua no verifica un requisito nuevo.
 
 ## Producto completo y comprobable
 
-Por cada flujo: entrada → permisos → validación → operación de backend →
-persistencia/efectos → respuesta → estado visible en frontend → recuperación.
-Incluir carga, vacío, error, concurrencia y retorno/navegación cuando apliquen.
-No dar por integrados endpoints que la UI no consume ni pantallas con datos falsos.
+Por cada flujo: entrada/acción → permisos/autorización → validación → lógica de
+dominio → persistencia/efectos → respuesta/resultado → estado observable en interfaz
+o salida (UI web/nativa, CLI o API) → recuperación. Incluir carga, vacío, error,
+concurrencia, ciclo de vida/offline cuando apliquen y retorno/navegación. No dar por
+integrados contratos o servicios sin consumidor real ni interfaces (web o nativas) con
+datos ficticios.
 
 Definir qué demuestra éxito antes de implementar: contratos, tests de riesgo,
-pruebas de integración y revisión visual para UI. Usar fixtures representativos,
-timeouts y limpieza de recursos. Distinguir PASS, FAIL y NOT_RUN. Una limitación de
-entorno no es un test pasado. Usar comandos reales descubiertos en el repositorio.
+pruebas de integración y verificación en la plataforma destino (navegador,
+ventana/emulador/dispositivo nativo o CLI). Usar fixtures representativos, timeouts
+y limpieza de recursos. Distinguir PASS, FAIL y NOT_RUN. Una limitación de entorno
+no es un test pasado. Usar comandos reales descubiertos en el repositorio.
 
 ## Tareas y evidencia
 
 La fuente de estado son los bloques detallados `### Tn.n` de tasks.md. El tablero
 `Task Progress`, el registro resumido y el checklist inicial son derivados. Tras
 cada transición, ejecutar `python3 .sdd/tools/sdd_validate.py progress RUTA/tasks.md`.
-Antes de ejecutar o cerrar un módulo: `python3 .sdd/tools/sdd_validate.py check RUTA`.
-En Windows puede usarse `py -3` o `python` según el entorno.
+Antes de ejecutar o cerrar un módulo: `python3 .sdd/tools/sdd_validate.py check RUTA`
+(o con `--strict` para exigir además cobertura de `RB-*` y tarea `TEST`/`VERIFY` por
+cada `SC`). En Windows puede usarse `py -3` o `python` según el entorno.
 
 COMPLETED exige comando, resultado, código de salida 0 y evidencia concreta. El
 porcentaje cuenta tareas completadas; no representa porcentaje de calidad ni de

@@ -9,11 +9,12 @@ repositorio de partida y herramientas para comparar versiones del framework.
 
 | Caso | Intención | Resultado observable |
 | --- | --- | --- |
-| Feature nueva | Registrar ventas y descontar stock | Infiere consistencia/doble envío; consulta política de stock negativo; recorre UI/API/BD y demuestra errores. |
-| Proyecto existente | Agregar permisos a una operación | Recupera contratos reales, protege backend, respeta diseño y valida denegación y regresión. |
+| Feature nueva | Registrar ventas con productos y categorías | Infiere relación Producto–Categoría, política de borrado, CRUD o seed faltante y stock negativo; recorre UI/dominio/persistencia y demuestra errores. |
+| Proyecto existente | Agregar permisos a una operación | Recupera contratos reales, protege dominio/backend, respeta diseño y valida denegación y regresión. |
 | Corrección pequeña | Evitar pérdida de un borrador al volver | Reproduce el caso, usa profundidad ligera y verifica navegación sin rediseño innecesario. |
 | UI con estados | Listado con filtros, formulario y fallo de API | Define dirección visual, usa datos reales, mantiene jerarquía, teclado y responsive; muestra recuperación. |
-| Iteración | Cambiar política de cancelación ya implementada | Revisa impacto, invalida entradas modificadas, preserva historia y revalida comportamiento nuevo. |
+| Software nativo | Gestor local de notas offline con adjuntos | Adapta contratos locales/IPC, migración de SQLite entre versiones, permisos del SO, DPI/ventana y guía de firma/empaquetado. |
+| Iteración | Cambiar política de cancelación ya implementada | Revisa impacto (incluyendo módulos en `Depends-Modules`), invalida entradas modificadas, preserva historia y revalida comportamiento nuevo. |
 
 ## Registro de una ejecución
 

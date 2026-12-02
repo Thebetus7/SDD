@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 from pathlib import Path
 import tempfile
 import unittest
@@ -141,6 +143,111 @@ class ModuleTests(unittest.TestCase):
         original = self.tasks.read_bytes()
         self.assertEqual(sdd.main(['check', str(self.module)]), 0)
         self.assertEqual(original, self.tasks.read_bytes())
+
+    def test_bidirectional_coverage_rejects_orphan_ids_and_ignores_retired(self):
+        spec = self.module / 'spec.md'
+        spec.write_text(
+            '# Fixture\nStatus: APPROVED\nVersion: 1\n'
+            'RF-01.1 SC-01.1.1\n'
+            'RF-01.2: Cuando falte cubrirlo debe fallar.\n'
+            'RF-01.9 [RETIRADO]: sustituido por RF-01.1\n'
+            '```markdown\nRF-99.9 SC-99.9.9\n```\n',
+            encoding='utf-8',
+        )
+        sdd.bind(self.module, 'plan')
+        sdd.bind(self.module, 'tasks')
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+        with self.assertRaisesRegex(sdd.Invalid, 'IDs sin cobertura.*RF-01\\.2'):
+            sdd.check_module(self.module)
+
+        spec.write_text(
+            '# Fixture\nStatus: APPROVED\nVersion: 1\n'
+            'RF-01.1 SC-01.1.1\n'
+            'RF-01.9 [RETIRADO]: sustituido por RF-01.1\n'
+            '```markdown\nRF-99.9 SC-99.9.9\n```\n',
+            encoding='utf-8',
+        )
+        sdd.bind(self.module, 'plan')
+        sdd.bind(self.module, 'tasks')
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+        sdd.check_module(self.module)
+
+    def test_strict_requires_rb_coverage_and_test_task_for_sc(self):
+        spec = self.module / 'spec.md'
+        spec.write_text('# Fixture\nStatus: APPROVED\nVersion: 1\nRF-01.1 RB-01 SC-01.1.1\n', encoding='utf-8')
+        sdd.bind(self.module, 'plan')
+        sdd.bind(self.module, 'tasks')
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+
+        sdd.check_module(self.module, strict=False)
+        with self.assertRaisesRegex(sdd.Invalid, 'Reglas RB sin cobertura.*RB-01'):
+            sdd.check_module(self.module, strict=True)
+
+        self.tasks.write_text(
+            sdd.read(self.tasks).replace('**Traceability:** PLAN-01, RF-01.1, SC-01.1.1',
+                                         '**Traceability:** PLAN-01, RF-01.1, RB-01, SC-01.1.1'),
+            encoding='utf-8',
+        )
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+        with self.assertRaisesRegex(sdd.Invalid, 'Criterios SC sin tarea TEST o VERIFY.*SC-01\\.1\\.1'):
+            sdd.check_module(self.module, strict=True)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(sdd.main(['check', str(self.module), '--strict']), 1)
+
+        test_task = task('T1.2', depends='T1.1').replace('### T1.2 [IMPL]', '### T1.2 [TEST]')
+        self.tasks.write_text(document(task().replace('SC-01.1.1', 'RB-01, SC-01.1.1'), test_task), encoding='utf-8')
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+        sdd.bind(self.module, 'tasks')
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(sdd.main(['check', str(self.module), '--strict']), 0)
+
+    def test_depends_modules_hash_and_validation(self):
+        upstream = self.module.parent / '00-categories'
+        upstream.mkdir()
+        up_spec = upstream / 'spec.md'
+        up_spec.write_text('# Categories\nStatus: APPROVED\nVersion: 1\n', encoding='utf-8')
+
+        plan = self.module / 'plan.md'
+        plan.write_text('# Fixture\nStatus: APPROVED\nVersion: 1\nDepends-Modules: 00-categories\nPLAN-01\n',
+                        encoding='utf-8')
+        sdd.bind(self.module, 'plan')
+        sdd.bind(self.module, 'tasks')
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+        sdd.check_module(self.module)
+
+        up_spec.write_text('# Categories\nStatus: APPROVED\nVersion: 2\nCambio de contrato\n', encoding='utf-8')
+        with self.assertRaisesRegex(sdd.Invalid, 'módulo dependiente modificado'):
+            sdd.check_module(self.module)
+
+        up_spec.write_text('# Categories\nStatus: DRAFT\nVersion: 2\n', encoding='utf-8')
+        with self.assertRaisesRegex(sdd.Invalid, 'Status: APPROVED'):
+            sdd.bind(self.module, 'plan')
+
+        for bad_dep in ('01-operation', '../outside', 'missing-mod', 'pendiente'):
+            plan.write_text(f'# Fixture\nStatus: APPROVED\nVersion: 1\nDepends-Modules: {bad_dep}\nPLAN-01\n',
+                            encoding='utf-8')
+            with self.subTest(bad_dep=bad_dep), self.assertRaises(sdd.Invalid):
+                sdd.bind(self.module, 'plan')
+
+        baseline = self.module.parent / '00-baseline'
+        baseline.mkdir()
+        (baseline / '00_INDICE_BASELINE.md').write_text('# Baseline\n', encoding='utf-8')
+        plan.write_text('# Fixture\nStatus: APPROVED\nVersion: 1\nDepends-Modules: 00-baseline\nPLAN-01\n',
+                        encoding='utf-8')
+        sdd.bind(self.module, 'plan')
+        sdd.bind(self.module, 'tasks')
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+        sdd.check_module(self.module)
+
+        plan.write_text(sdd.read(plan).replace('Depends-Modules: 00-baseline', 'Depends-Modules: —'),
+                        encoding='utf-8')
+        with self.assertRaisesRegex(sdd.Invalid, 'Depends-Modules-SHA256 desactualizado'):
+            sdd.check_module(self.module)
+        sdd.bind(self.module, 'plan')
+        sdd.bind(self.module, 'tasks')
+        self.tasks.write_text(sdd.with_progress(sdd.read(self.tasks)), encoding='utf-8')
+        sdd.check_module(self.module)
 
 
 if __name__ == '__main__':

@@ -11,8 +11,10 @@ originales mediante IDs y fuentes, incluyendo fórmulas y excepciones. Los detal
 específicos de futuros módulos se guardan como semillas enlazadas, no como leyes
 universales para todo el producto.
 
-Cubrir misión, actores, permisos, flujos entre módulos, datos conceptuales,
-integraciones, stack, entorno, calidad y restricciones de operación. Proponer
+Cubrir misión, perfil de plataforma (Web, Nativo Desktop/Móvil, CLI/Servicio,
+Librería o Híbrido), actores, permisos, entidades principales y sus relaciones entre
+módulos, flujos globales, integraciones, stack, entorno, calidad y restricciones de
+operación. Detectar dependencias entre módulos antes de dividirlos. Proponer
 alternativas solo cuando falte una decisión de impacto. No preguntar por lo ya
 acordado. Se permiten borradores con pendientes explícitos.
 
@@ -30,9 +32,9 @@ Glosario, roles, autorización global y propiedad de datos.
 ## 3. Invariantes de negocio
 INV-BIZ-01..., fórmulas y reglas transversales con fuentes.
 ## 4. Flujos y modelo conceptual
-Relaciones, dependencias entre módulos y efectos globales.
+Entidades globales, cardinalidades clave, dependencias entre módulos y efectos globales.
 ## 5. Stack y arquitectura macro
-Stack real/acordado, plataformas, integraciones, límites y ADRs.
+Perfil de plataforma, stack real/acordado, runtime/SO destino, integraciones, límites y ADRs.
 ## 6. Calidad y operación
 Seguridad, accesibilidad, resiliencia, observabilidad, rendimiento y datos.
 ## 7. Verificación

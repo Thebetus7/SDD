@@ -142,9 +142,10 @@ de negocio que aún falten. La pantalla debe usar datos reales del backend.
 | PROPUESTA | Presentar ampliación o política de negocio para aceptación |
 | BLOQUEO | Preguntar solo una decisión de impacto que falte |
 
-La selección asistida conserva las seis dimensiones de inferencia. Las propuestas
-recomendadas no se aceptan por defecto. Sin controles interactivos se usan listas
-numeradas. Los borradores pueden guardarse con pendientes explícitos.
+La selección asistida conserva las siete dimensiones de inferencia (incluyendo modelo
+de dominio, relaciones y ciclo de vida/CRUD). Las propuestas recomendadas no se
+aceptan por defecto. Sin controles interactivos se usan listas numeradas. Los
+borradores pueden guardarse con pendientes explícitos.
 
 ## Tareas: tablero y registro siempre al principio
 
@@ -161,13 +162,16 @@ python3 .sdd/tools/sdd_validate.py bind docs/specs/01-feature --artifact tasks
 python3 .sdd/tools/sdd_validate.py progress docs/specs/01-feature/tasks.md
 # Antes de implementar y cerrar:
 python3 .sdd/tools/sdd_validate.py check docs/specs/01-feature
+# Verificación estricta (exige RB-* cubiertas y TEST/VERIFY por cada SC):
+python3 .sdd/tools/sdd_validate.py check docs/specs/01-feature --strict
 ```
 
 En Windows puede usarse `py -3` o `python` según la instalación. `progress --check`
 comprueba sin escribir. `bind` registra hashes de entradas **después de una revisión**;
-no aprueba automáticamente su contenido. `check` detecta cambios posteriores,
-referencias desconocidas, IDs duplicados, dependencias inválidas, evidencia
-incompleta y tableros desactualizados. Ver [contrato de tareas](templates/sdd-task.md).
+no aprueba automáticamente su contenido. `check` detecta cambios posteriores (incluidos
+módulos declarados en `Depends-Modules`), referencias desconocidas, `PLAN`/`RF`/`SC`
+sin tareas asignadas, IDs duplicados, dependencias inválidas, evidencia incompleta y
+tableros desactualizados. Ver [contrato de tareas](templates/sdd-task.md).
 
 COMPLETED requiere PASS, comando, salida 0 y evidencia específica. El verificador
 no ejecuta comandos escritos en Markdown, no autentica logs y no sustituye CI ni
@@ -176,13 +180,15 @@ revisión humana. El porcentaje cuenta tareas, no calidad ni valor entregado.
 ## Calidad de interfaz e integración
 
 `/extended` y el plan técnico exigen dirección visual, referencias o criterio de
-diseño, tokens, composición, contenido representativo, responsive y accesibilidad.
-Tema oscuro, tablas y modales son opciones, no obligaciones universales.
+diseño, tokens, composición, contenido representativo, adaptación a pantalla/DPI y
+accesibilidad (web o nativa). Tema oscuro, tablas y modales son opciones, no
+obligaciones universales.
 
-La ejecución conecta UI, contrato real, permisos, dominio y persistencia. Revisa
-la aplicación renderizada en móvil/escritorio y sus estados relevantes, con
-capturas cuando haya herramientas. Sin navegador o servicio disponible, registra
-NOT_RUN y mantiene pendiente la verificación afectada. Un prompt no garantiza
+La ejecución conecta interfaz o salida (web, nativa o CLI), contrato real, permisos,
+dominio y persistencia. Revisa la aplicación en su plataforma destino (navegador
+móvil/escritorio o ventana/dispositivo nativo) y sus estados relevantes, con capturas
+cuando haya herramientas. Sin navegador, entorno gráfico o dispositivo disponible,
+registra NOT_RUN y mantiene pendiente la verificación afectada. Un prompt no garantiza
 calidad estética; conviene medirla con las [evaluaciones de uso](docs/EVALUATION.md).
 
 ## Actualización desde la versión anterior

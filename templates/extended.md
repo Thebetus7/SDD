@@ -18,22 +18,25 @@ opciones de diseño, no obligaciones universales.
 
 ## 2. Criterios de interacción
 
-- Formularios breves pueden usar modal; flujos largos o con navegación propia
-  pueden usar página, panel o pasos. Justificar la elección.
-- Listados necesitan acciones descubribles, filtros útiles y comportamiento
-  responsive; tabla, tarjetas o combinación según datos y dispositivo.
-- Estados de carga, vacío, error, éxito y permisos deben ser legibles y coherentes.
-- Teclado, orden de foco, foco visible, etiquetas, contraste y avisos accesibles.
-  No depender solo del color ni de iconos sin nombre accesible.
+- Formularios breves pueden usar modal/diálogo; flujos largos o con navegación propia
+  pueden usar página, ventana, panel o pasos. Justificar la elección.
+- Listados necesitan acciones descubribles, filtros útiles y adaptación de tamaño:
+  responsive en web, redimensionado/DPI en escritorio o disposición móvil nativa.
+- Estados de carga, vacío, error, éxito, permisos (incluyendo permisos del SO) y
+  offline cuando aplique deben ser legibles y coherentes.
+- Teclado, atajos de plataforma, orden de foco, foco visible, etiquetas, contraste y
+  avisos accesibles (ARIA en web; UIA/VoiceOver/TalkBack en nativo). No depender
+  solo del color ni de iconos sin nombre accesible.
 - Recuperación de fallos, reintento seguro y conservación de datos cuando aplique.
 - Texto breve y útil, datos realistas y formatos coherentes con el dominio.
 
 ## 3. Integración de punta a punta
 
-Por acción visible, enlazar RF/SC, endpoint/servicio, permisos backend, validación,
-DTO de respuesta, persistencia y estado de UI. Ocultar un botón no implementa
-seguridad. No dar por finalizada una vista con arrays ficticios si requiere datos
-reales. Fixtures y mocks pertenecen a desarrollo/pruebas y deben identificarse.
+Por acción visible, enlazar RF/SC, operación/endpoint/IPC o comando de dominio,
+permisos efectivos, validación, respuesta/DTO, persistencia y estado de UI. Ocultar
+un botón no implementa seguridad. No dar por finalizada una vista con arrays ficticios
+si requiere datos reales. Fixtures y mocks pertenecen a desarrollo/pruebas y deben
+identificarse.
 
 Usuarios/seeders solo si hacen falta; usar credenciales locales configurables,
 entornos desechables y guardas que impidan habilitar cuentas de prueba en
@@ -41,15 +44,20 @@ producción. Nunca incluir contraseñas compartidas como configuración de despl
 
 ## 4. Validación visual durante ejecución
 
-Abrir la aplicación renderizada con datos representativos. Revisar al menos un
-viewport móvil y uno de escritorio definidos en el plan, además de los estados
-críticos del flujo. Capturar evidencia visual cuando la herramienta esté disponible.
-Comprobar jerarquía, alineación, legibilidad, overflow, navegación, teclado y
-consistencia. Comparar contra la dirección visual y criterios acordados; corregir
-y repetir los casos afectados. Una captura bonita no demuestra integración.
+Abrir la aplicación renderizada en su plataforma destino con datos representativos y
+estados críticos del flujo:
+- **Web**: revisar al menos un viewport móvil y uno de escritorio definidos en el plan.
+- **Nativo (Desktop/Móvil)**: revisar en ventana/emulador/dispositivo real con
+  redimensionado, escala/DPI y orientación aplicables.
 
-Si no hay navegador, registrar NOT_RUN y la revisión pendiente; no afirmar que la
-UI está validada. La verificación visual requiere juicio además de tests.
+Capturar evidencia visual cuando la herramienta esté disponible. Comprobar jerarquía,
+alineación, legibilidad, overflow/recortes, navegación, teclado y consistencia contra
+la dirección acordada; corregir y repetir los casos afectados. Una captura bonita no
+demuestra integración.
+
+Si no hay navegador, entorno gráfico ni dispositivo/emulador disponible, registrar
+NOT_RUN y la revisión pendiente; no afirmar que la UI está validada. La verificación
+visual requiere juicio además de tests.
 
 ## 5. Documentación de uso
 

@@ -6,12 +6,14 @@ no aplican. No deducir reglas normativas solo porque un bug exista en producció
 
 ## Inspección
 
-1. Configuración, dependencias, runtime, infraestructura y scripts reales.
-2. Persistencia, modelos, esquema, migraciones e integridad.
-3. Backend, endpoints, validación, permisos y reglas de dominio.
-4. Eventos, servicios externos, timeouts y efectos.
-5. UI, rutas, estados, consumo real de APIs y diseño existente.
-6. Tests, lint, tipos, build, CI y observabilidad.
+1. Configuración, dependencias, runtime/SO destino, plataforma (Web, Nativo, CLI o
+   Híbrido), empaquetado/infraestructura y scripts reales.
+2. Persistencia, modelos, esquema local o remoto, migraciones, relaciones e integridad.
+3. Dominio, backend/servicios, IPC/APIs, validación, permisos y reglas de negocio.
+4. Eventos, hilos/concurrencia, servicios externos, permisos del SO, timeouts y efectos.
+5. Interfaz y puntos de entrada: UI web/nativa, rutas/pantallas, CLI, consumo real de
+   contratos y diseño existente.
+6. Tests, lint, tipos, build/firma, CI y observabilidad.
 
 Distinguir observado, probado, inferido y pendiente. Leer componentes representativos
 por flujo; expandir donde haya riesgos o discrepancias. Un escaneo de nombres de
@@ -26,10 +28,10 @@ productivas para auditar. Las verificaciones deben usar un entorno autorizado.
 - docs/specs/00-baseline/00_INDICE_BASELINE.md: módulos y estado observado, cobertura
   de verificación y referencias a archivos/contratos.
 - 01_ARQUITECTURA_Y_STACK.md: componentes, topología y dependencias reales.
-- 02_MODELO_DATOS_Y_PERSISTENCIA.md: esquema, relaciones e invariantes.
-- 03_CONTRATOS_API_Y_SERVICIOS.md: entradas, salidas, errores y consumidores.
-- 04_FLUJOS_Y_CASOS_USO_ACTUALES.md: recorridos y estados existentes.
-- 05_DEUDA_TECNICA_Y_RIESGOS.md: hallazgos con impacto, evidencia y prioridad.
+- 02_MODELO_DATOS_Y_PERSISTENCIA.md: esquema, relaciones, cardinalidades e invariantes.
+- 03_CONTRATOS_E_INTERFACES.md: APIs, IPC/FFI, comandos CLI, entradas, salidas, errores y consumidores.
+- 04_FLUJOS_Y_CASOS_USO_ACTUALES.md: recorridos, ciclo de vida y estados existentes.
+- 05_DEUDA_TECNICA_Y_RIESGOS.md: hallazgos (incluyendo huecos de integridad o CRUDs incompletos) con impacto, evidencia y prioridad.
 
 La baseline describe lo existente; una constitución o spec aprobada expresa lo
 acordado. Registrar discrepancias sin declarar que el código es infalible ni

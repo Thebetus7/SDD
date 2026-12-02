@@ -15,21 +15,25 @@ Reproducir o inspeccionar el síntoma y clasificarlo:
 
 ## 2. Impacto e inferencia
 
-Analizar datos/migraciones, contratos públicos, permisos, integraciones,
-concurrencia, UI, navegación y operaciones según el cambio real. No imponer un
+Analizar datos/migraciones (remotas o locales), contratos públicos o internos,
+módulos consumidores/dependientes (`Depends-Modules`), permisos, integraciones,
+concurrencia, interfaz/CLI y operaciones según el cambio real. No imponer un
 cuestionario de cámara o API a todos los dominios. Resolver consecuencias necesarias
 con su origen y preguntar solo por bifurcaciones de negocio sin respuesta.
 
-Registrar qué módulos, escenarios, pruebas y tareas quedan afectados; compatibilidad,
-rollback y versión del comportamiento. Guardar borrador con pendientes si hace falta.
+Registrar qué módulos (incluyendo dependientes aguas abajo), escenarios, pruebas y
+tareas quedan afectados; compatibilidad, rollback y versión del comportamiento.
+Guardar borrador con pendientes si hace falta.
 
 ## 3. Actualización y revisión
 
 1. Modificar spec con versión creciente y Status: IN_REVIEW si cambia comportamiento.
    Conservar IDs vigentes; marcar requisitos retirados con motivo y sustitución.
 2. Pasar `/sdd-spec-clarify` antes de diseñar contra el contrato modificado.
-3. Actualizar plan, revisar arquitectura e integración, aprobar y ejecutar `bind`
-   para plan. Si no cambia comportamiento, usar spec ya aprobado.
+3. Actualizar plan (y `Depends-Modules` si cambia la dependencia entre módulos),
+   revisar arquitectura e integración, aprobar y ejecutar `bind` para plan. Si no
+   cambia comportamiento, usar spec ya aprobado. Revalidar planes dependientes cuyo
+   `Depends-Modules-SHA256` haya quedado invalidado.
 4. Preservar tareas y evidencia históricas. Añadir tareas con IDs nuevos, señalar
    Superseded by cuando corresponda y exigir pruebas nuevas para cambios afectados.
    No contar evidencia anterior como verificación del contrato nuevo.
