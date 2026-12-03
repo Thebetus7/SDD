@@ -15,6 +15,264 @@ START = '<!-- sdd:instructions:start -->'
 END = '<!-- sdd:instructions:end -->'
 DEPRECATED = ('sdd-spec-high', 'sdd-spec')
 TARGETS = ('antigravity', 'cursor', 'opencode', 'continue', 'vscode', 'codex', 'claude')
+MENU_OPTIONS = (
+    ('antigravity', 'Google Antigravity', 'skills y workflows en .agents/'),
+    ('cursor', 'Cursor', 'comandos y reglas en .cursor/'),
+    ('vscode', 'VS Code / Copilot', 'prompts y skills en .github/'),
+    ('opencode', 'OpenCode', 'comandos en .opencode/'),
+    ('continue', 'Continue', 'reglas invocables en .continue/'),
+    ('codex', 'Codex CLI (OpenAI)', 'skills y prompts en .codex/'),
+    ('claude', 'Claude Code', 'skills en .claude/'),
+    ('all', 'Todos los clientes', 'los siete adaptadores de una vez'),
+)
+RESET = '\x1b[0m'
+
+
+def menu_move(index, key, count):
+    """Return the highlighted index after a navigation key."""
+    if count <= 0:
+        return 0
+    if key == 'up':
+        return (index - 1) % count
+    if key == 'down':
+        return (index + 1) % count
+    if key == 'home':
+        return 0
+    if key == 'end':
+        return count - 1
+    return index
+
+
+class MenuTerminal:
+    """Single-key input on the real console, with a line-based fallback."""
+
+    def __init__(self):
+        self.stream = None
+        self.reader = None
+        self.unicode = False
+        self._fd = None
+        self._restore = None
+        self._windows = os.name == 'nt'
+        try:
+            stdout_tty = sys.stdout.isatty()
+        except (AttributeError, ValueError, OSError):
+            stdout_tty = False
+        if self._windows:
+            import msvcrt
+            self._getwch = msvcrt.getwch
+            if stdout_tty:
+                self.stream = sys.stdout
+                self.unicode = True
+            else:
+                try:
+                    self.stream = open('CON', 'w', encoding='utf-8', errors='replace', buffering=1)
+                except OSError:
+                    self.stream = None
+            try:
+                self.reader = sys.stdin if sys.stdin.isatty() else open(
+                    'CON', 'r', encoding='utf-8', errors='replace')
+            except (OSError, ValueError):
+                self.reader = sys.stdin
+        else:
+            try:
+                self.stream = open('/dev/tty', 'r+', encoding='utf-8', errors='replace', buffering=1)
+                self.reader = self.stream
+                self._fd = self.stream.fileno()
+                self.unicode = True
+            except OSError:
+                try:
+                    if sys.stdin.isatty() and stdout_tty:
+                        self.stream = sys.stdout
+                        self.reader = sys.stdin
+                        self._fd = sys.stdin.fileno()
+                        self.unicode = True
+                except (AttributeError, ValueError, OSError):
+                    self.stream = None
+
+    @property
+    def available(self):
+        return self.stream is not None and self.reader is not None
+
+    def raw(self):
+        if self._windows or self._fd is None:
+            return
+        import termios
+        self._restore = termios.tcgetattr(self._fd)
+        mode = termios.tcgetattr(self._fd)
+        mode[3] &= ~(termios.ICANON | termios.ECHO)
+        mode[6][termios.VMIN] = 1
+        mode[6][termios.VTIME] = 0
+        termios.tcsetattr(self._fd, termios.TCSADRAIN, mode)
+
+    def write(self, text):
+        self.stream.write(text)
+        self.stream.flush()
+
+    def read_key(self):
+        if self._windows:
+            ch = self._getwch()
+            if ch in ('\x00', '\xe0'):
+                return {'H': 'up', 'P': 'down', 'G': 'home', 'O': 'end'}.get(self._getwch(), 'other')
+            return self._map_key(ch)
+        data = os.read(self._fd, 1)
+        if not data:
+            return 'cancel'
+        ch = data.decode('utf-8', 'replace')
+        if ch == '\x1b':
+            import select
+            if not select.select([self._fd], [], [], 0.05)[0]:
+                return 'cancel'
+            if os.read(self._fd, 1) != b'[':
+                return 'cancel'
+            if not select.select([self._fd], [], [], 0.05)[0]:
+                return 'cancel'
+            code = os.read(self._fd, 1).decode('utf-8', 'replace')
+            return {'A': 'up', 'B': 'down', 'H': 'home', 'F': 'end'}.get(code, 'other')
+        return self._map_key(ch)
+
+    @staticmethod
+    def _map_key(ch):
+        if ch in ('\r', '\n'):
+            return 'enter'
+        if ch == '\x03':
+            raise KeyboardInterrupt
+        if ch in ('\x7f', '\x08'):
+            return 'backspace'
+        if ch == '\x1b':
+            return 'cancel'
+        return {'k': 'up', 'j': 'down'}.get(ch.lower(), ch.lower())
+
+    def close(self):
+        if self._restore is not None:
+            import termios
+            try:
+                termios.tcsetattr(self._fd, termios.TCSADRAIN, self._restore)
+            except (OSError, termios.error):
+                pass
+            self._restore = None
+        for handle in (self.stream, self.reader):
+            if handle is not None and handle not in (sys.stdout, sys.stdin):
+                try:
+                    handle.close()
+                except (OSError, ValueError):
+                    pass
+        self.stream = self.reader = None
+
+
+def _enable_ansi(term):
+    try:
+        if not term.stream.isatty():
+            return False
+    except (AttributeError, ValueError, OSError):
+        return False
+    if os.name != 'nt':
+        return True
+    try:
+        import ctypes
+        import msvcrt
+        handle = msvcrt.get_osfhandle(term.stream.fileno())
+        kernel32 = ctypes.windll.kernel32
+        mode = ctypes.c_uint32()
+        if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            return False
+        return bool(kernel32.SetConsoleMode(handle, mode.value | 0x0004))
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+def _style(code, text, color):
+    return f'\x1b[{code}m{text}{RESET}' if color else text
+
+
+def _frame(index, unicode=True, color=True):
+    pointer = '❯' if unicode else '>'
+    rule = '─' * 52 if unicode else '-' * 52
+    hint = ('↑/↓ mover · Enter confirmar · q salir' if unicode
+            else 'Arriba/Abajo mover | Enter confirmar | q salir')
+    lines = [
+        '',
+        _style('1;36', '  SDD Universal', color) + _style('2', ' · instalador', color),
+        _style('2', '  Spec-Driven Development para tu cliente de IA', color),
+        '',
+        _style('2', '  ' + rule, color),
+        '',
+        '  ' + _style('1', 'Selecciona el cliente destino', color),
+        '  ' + _style('2', 'Alias: copilot = VS Code · codex-cli = Codex CLI', color),
+        '',
+    ]
+    for position, (_, label, detail) in enumerate(MENU_OPTIONS):
+        if position == index:
+            lines.append(f'  {_style("36", pointer, color)} {_style("1", label.ljust(20), color)}'
+                         f' {_style("2", detail, color)}')
+        else:
+            lines.append(f'    {label.ljust(20)} {_style("2", detail, color)}')
+    lines.extend(['', '  ' + _style('2', hint, color)])
+    return '\n'.join(lines)
+
+
+def _numbered_menu(term):
+    options = '\n'.join(f'  {i + 1}) {label} - {detail}'
+                        for i, (_, label, detail) in enumerate(MENU_OPTIONS))
+    term.write(f'\n  SDD Universal - instalador\n\n{options}\n\n  Selecciona [1-{len(MENU_OPTIONS)}]'
+               f' o q para salir: ')
+    while True:
+        try:
+            answer = term.reader.readline()
+        except OSError:
+            return None
+        if not answer:
+            raise OSError('Sin terminal interactiva')
+        answer = answer.strip().lower()
+        if answer in ('q', 'quit', 'salir'):
+            return None
+        if answer.isdigit() and 1 <= int(answer) <= len(MENU_OPTIONS):
+            return MENU_OPTIONS[int(answer) - 1][0]
+        term.write(f'  Opción inválida. Selecciona [1-{len(MENU_OPTIONS)}]: ')
+
+
+def select_target():
+    """Show the client menu and return the chosen target, or None if cancelled."""
+    term = MenuTerminal()
+    if not term.available:
+        term.close()
+        raise OSError('Sin terminal interactiva')
+    try:
+        color = not os.environ.get('NO_COLOR')
+        if not _enable_ansi(term):
+            return _numbered_menu(term)
+        term.raw()
+        term.write('\x1b[?25l')
+        index = 0
+        frame = _frame(index, term.unicode, color)
+        term.write(frame + '\n')
+        lines = frame.count('\n') + 1
+        choice = None
+        try:
+            while True:
+                key = term.read_key()
+                if key == 'enter':
+                    choice = index
+                    break
+                if key in ('q', 'cancel'):
+                    break
+                if key.isdigit() and 1 <= int(key) <= len(MENU_OPTIONS):
+                    index = int(key) - 1
+                else:
+                    index = menu_move(index, key, len(MENU_OPTIONS))
+                frame = _frame(index, term.unicode, color)
+                term.write(f'\x1b[{lines}A\r\x1b[J' + frame + '\n')
+                lines = frame.count('\n') + 1
+        finally:
+            term.write('\x1b[?25h')
+        term.write(f'\x1b[{lines}A\r\x1b[J')
+        if choice is None:
+            return None
+        label = MENU_OPTIONS[choice][1]
+        check = '✔' if term.unicode else '*'
+        term.write(f'  {_style("32", check, color)} {_style("1", label, color)}\n\n')
+        return MENU_OPTIONS[choice][0]
+    finally:
+        term.close()
 
 
 class Installer:

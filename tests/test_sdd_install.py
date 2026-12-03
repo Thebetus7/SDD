@@ -17,6 +17,27 @@ installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
 
 
+class FakeTerminal:
+    def __init__(self, keys):
+        self.keys = list(keys)
+        self.output = io.StringIO()
+        self.available = True
+        self.unicode = True
+        self.reader = io.StringIO('')
+
+    def raw(self):
+        pass
+
+    def write(self, text):
+        self.output.write(text)
+
+    def read_key(self):
+        return self.keys.pop(0)
+
+    def close(self):
+        pass
+
+
 class InstallTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -26,6 +47,54 @@ class InstallTests(unittest.TestCase):
     def install(self, target):
         with contextlib.redirect_stdout(io.StringIO()):
             installer.Installer(self.root, ROOT).install(target)
+
+    def test_menu_covers_all_targets_in_expected_order(self):
+        keys = [key for key, _, _ in installer.MENU_OPTIONS]
+        self.assertEqual(keys, ['antigravity', 'cursor', 'vscode', 'opencode',
+                                'continue', 'codex', 'claude', 'all'])
+        self.assertEqual(set(keys), set(installer.TARGETS) | {'all'})
+        for _, label, detail in installer.MENU_OPTIONS:
+            self.assertTrue(label and detail)
+
+    def test_menu_move_wraps_and_ignores_other_keys(self):
+        count = len(installer.MENU_OPTIONS)
+        self.assertEqual(installer.menu_move(0, 'up', count), count - 1)
+        self.assertEqual(installer.menu_move(count - 1, 'down', count), 0)
+        self.assertEqual(installer.menu_move(2, 'down', count), 3)
+        self.assertEqual(installer.menu_move(2, 'home', count), 0)
+        self.assertEqual(installer.menu_move(2, 'end', count), count - 1)
+        self.assertEqual(installer.menu_move(2, 'enter', count), 2)
+
+    def test_arrow_menu_selects_wraps_and_cancels(self):
+        term = FakeTerminal(['down', 'down', 'enter'])
+        self.assertEqual(installer.select_target(term, ansi=True), 'vscode')
+        self.assertIn('❯', term.output.getvalue())
+
+        term = FakeTerminal(['up', 'enter'])
+        self.assertEqual(installer.select_target(term, ansi=True), 'all')
+
+        term = FakeTerminal(['3', 'enter'])
+        self.assertEqual(installer.select_target(term, ansi=True), 'vscode')
+
+        term = FakeTerminal(['q'])
+        self.assertIsNone(installer.select_target(term, ansi=True))
+
+    def test_numbered_fallback_accepts_only_valid_choices(self):
+        term = FakeTerminal([])
+        term.reader = io.StringIO('9\n2\n')
+        self.assertEqual(installer.select_target(term, ansi=False), 'cursor')
+        self.assertIn('Opción inválida', term.output.getvalue())
+
+        term = FakeTerminal([])
+        term.reader = io.StringIO('q\n')
+        self.assertIsNone(installer.select_target(term, ansi=False))
+
+    def test_menu_frame_is_plain_without_color(self):
+        frame = installer._frame(0, unicode=False, color=False)
+        self.assertNotIn('\x1b', frame)
+        self.assertTrue(any(line.startswith('  > ') for line in frame.splitlines()))
+        for _, label, _ in installer.MENU_OPTIONS:
+            self.assertIn(label, frame)
 
     def test_catalog_matches_templates_and_workflow_references(self):
         names = {entry['name'] for entry in json.loads((ROOT / 'sdd/catalog.json').read_text())}

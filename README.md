@@ -32,7 +32,9 @@ curl -fsSL https://raw.githubusercontent.com/Thebetus7/SW2-G17-SDD-26-2/main/ins
 irm https://raw.githubusercontent.com/Thebetus7/SW2-G17-SDD-26-2/main/install.ps1 | iex
 ```
 
-Al ejecutar, aparece un **menú interactivo** para seleccionar el IDE destino:
+Al ejecutar, aparece un **menú interactivo**: muévete con ↑/↓, confirma con Enter y
+usa `q` para cancelar. En terminales sin soporte de cursor se muestra una lista
+numerada. Los clientes disponibles son:
 `antigravity`, `cursor`, `opencode`, `continue`, `vscode` (o `copilot`),
 `codex` (o `codex-cli`), `claude` o `all` (instala para todos). OpenCode y Continue tienen
 adaptadores separados. La instalación genera archivos; la compatibilidad del
@@ -48,21 +50,6 @@ curl -fsSL https://raw.githubusercontent.com/Thebetus7/SW2-G17-SDD-26-2/main/ins
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Thebetus7/SW2-G17-SDD-26-2/main/install.ps1))) -Target cursor
 ```
 
-Para instalar desde una copia local, incluso sin red:
-
-```bash
-# Ejecutar desde la raíz del proyecto destino:
-bash /ruta/al/repositorio/SDD/install.sh
-```
-
-```powershell
-& 'C:\ruta\al\repositorio\SDD\install.ps1'
-```
-
-Los dos instaladores llaman al mismo motor Python. Descargan el paquete antes de
-escribir, conservan instrucciones propias y guardan archivos reemplazados en
-`.sdd/backups/`. No garantizan una transacción de instalación completa. Para
-reproducibilidad, usar un commit/tag en `GITHUB_BRANCH`; consultar [DEPLOY.md](DEPLOY.md).
 
 ## Qué se instala
 
@@ -91,33 +78,155 @@ glob universal. Versionar `.sdd/core.md`, `.sdd/catalog.json`, `.sdd/workflows/`
 
 ## Flujo de trabajo
 
+Solo `/sdd-execution` modifica código de producto. El resto de comandos inspeccionan
+el proyecto y escriben documentos de gobernanza, diseño o evidencia. La ruta es
+secuencial: cada comando indica qué debe estar escrito antes de ejecutarlo y qué
+produce. Los pasos marcados **opcional** no bloquean la siguiente fase.
+
 ```mermaid
 flowchart LR
-    A[Proyecto nuevo: sdd-init] --> C[sdd-constitution-trial]
-    B[Proyecto existente: sdd-adopt] --> S[sdd-spec-assisted]
+    A[1 sdd-init] --> C[3 constitution-trial]
+    B[2 sdd-adopt] --> S[4 spec-assisted]
     C --> S
-    S --> Q[sdd-spec-clarify]
-    Q --> P[sdd-plan-tecnico]
-    P --> T[sdd-task]
-    T --> E[sdd-execution]
-    E --> I[sdd-spec-anchored si cambia el contrato]
+    S --> Q[5 spec-clarify]
+    Q --> P[6 plan-tecnico]
+    P --> T[7 task]
+    T --> E[8 execution]
+    E --> I[9 spec-anchored]
     I --> Q
 ```
 
-| Comando | Responsabilidad |
-| --- | --- |
-| `/sdd-init` | Gobernanza breve y comandos reales del proyecto |
-| `/sdd-adopt` | Inspección de código existente y baseline de contratos |
-| `/sdd-constitution-trial` | Visión, invariantes y decisiones globales |
-| `/sdd-spec-assisted` | Especificación con inferencia proactiva y selección asistida |
-| `/sdd-spec-clarify` | Revisión de ambigüedades; único aprobador de spec |
-| `/sdd-plan-tecnico` | Arquitectura, contratos backend/frontend y diseño visual |
-| `/sdd-planning` | Alias del plan técnico |
-| `/sdd-task` | Tareas por flujos completos y progreso generado |
-| `/sdd-execution` | Implementación, integración y evidencia por tarea |
-| `/sdd-spec-anchored` | Evolución, análisis de impacto y revisión de artefactos |
-| `/extended` | Dirección visual y criterios de experiencia de usuario |
-| `/doc-deploy` | Documentación operativa para infraestructura real |
+**Orden:**
+
+- Proyecto nuevo: 1 → 3 → 4 → 5 → 6 → 7 → 8.
+- Proyecto existente: 2 → 4 → 5 → 6 → 7 → 8.
+- Cambio de contrato tras implementar: 9 → 5 → 6 → 7 → 8.
+- Pasos 10 y 11: apoyo opcional, en cualquier momento.
+
+### Fase 1 · Preparación
+
+#### 1. `/sdd-init` — Gobernanza y mapa del proyecto
+
+Habilita SDD en un proyecto nuevo y deja un mapa breve con los comandos reales de
+desarrollo.
+
+- **Requiere escrito:** nada de SDD. Solo el repositorio (README, `AGENTS.md`,
+  scripts y stack).
+- **Escribe:** una sección SDD en `AGENTS.md`. No genera código de producto.
+- **Siguiente:** `/sdd-constitution-trial`.
+
+#### 2. `/sdd-adopt` — Alternativa para código existente
+
+Documenta el sistema heredado sin reescribirlo y deja una baseline verificable.
+
+- **Requiere escrito:** código, configuración y scripts existentes.
+- **Escribe:** `AGENTS.md`, `docs/constitution.md` y `docs/specs/00-baseline/`
+  (arquitectura, datos, contratos, flujos y deuda técnica).
+- **No escribe:** código ni ejecuta migraciones.
+- **Siguiente:** `/sdd-spec-assisted` para módulos nuevos o `/sdd-spec-anchored`
+  para evoluciones.
+
+#### 3. `/sdd-constitution-trial` — Visión e invariantes globales
+
+Fija misión, actores, reglas transversales y decisiones que ningún módulo puede
+contradecir.
+
+- **Requiere escrito:** contexto del producto y la constitución previa, si existe.
+- **Escribe:** `docs/constitution.md` (`DRAFT`, `NEEDS_CLARIFICATION` o
+  `APPROVED`); puede ajustar el mapa de `AGENTS.md`.
+- **No escribe:** código ni módulos vacíos.
+- **Siguiente:** `/sdd-spec-assisted`.
+
+### Fase 2 · Definición
+
+#### 4. `/sdd-spec-assisted` — Especificar el módulo
+
+Convierte una intención en requisitos verificables con inferencia proactiva.
+
+- **Requiere escrito:** misión del módulo y constitución. No exige un spec previo.
+- **Escribe:** `docs/specs/XX-feature/spec.md` con `Status: IN_REVIEW`. Un borrador
+  con pendientes es válido.
+- **No escribe:** plan, tareas ni código.
+- **Siguiente:** `/sdd-spec-clarify`.
+
+#### 5. `/sdd-spec-clarify` — Aprobar la especificación
+
+Audita ambigüedades y es el único comando que aprueba la spec.
+
+- **Requiere escrito:** `spec.md` existente (idealmente `IN_REVIEW`).
+- **Escribe:** hallazgos en `spec.md` y el cambio a `Status: APPROVED` o
+  `NEEDS_CLARIFICATION` si hay bloqueos.
+- **No escribe:** arquitectura, tareas ni código.
+- **Siguiente:** `/sdd-plan-tecnico`.
+
+### Fase 3 · Diseño
+
+#### 6. `/sdd-plan-tecnico` — Diseño técnico y visual
+
+Define arquitectura, contratos, persistencia, integración y dirección visual del
+módulo. `/sdd-planning` es un alias; no es un paso adicional.
+
+- **Requiere escrito:** spec `APPROVED` y constitución.
+- **Escribe:** `plan.md` con `Status: APPROVED` y registra los hashes con
+  `bind --artifact plan`.
+- **No escribe:** código de producción.
+- **Siguiente:** `/sdd-task`.
+
+### Fase 4 · Ejecución
+
+#### 7. `/sdd-task` — Backlog y tablero
+
+Descompone el plan aprobado en tareas por flujo, con dependencias y verificación.
+
+- **Requiere escrito:** `plan.md` aprobado y vinculado con sus entradas actuales.
+- **Escribe:** `tasks.md`; después ejecuta `bind --artifact tasks`, `progress` y
+  `check`.
+- **No escribe:** código de producto.
+- **Siguiente:** `/sdd-execution`.
+
+#### 8. `/sdd-execution` — Implementar y evidenciar
+
+Único comando que modifica código. Implementa tarea por tarea, verifica y registra
+evidencia.
+
+- **Requiere escrito:** `spec.md`, `plan.md` y `tasks.md` aprobados, vinculados y
+  con `check` en verde.
+- **Escribe:** código, configuración y pruebas del alcance, más el estado y la
+  evidencia en `tasks.md`.
+- **Si cambia el contrato:** detente y usa `/sdd-spec-anchored`.
+
+### Fase 5 · Evolución
+
+#### 9. `/sdd-spec-anchored` — Cambios con análisis de impacto
+
+Evoluciona un módulo existente sin romper contratos ni evidencia previa.
+
+- **Requiere escrito:** constitución y tríada del módulo (`spec.md`, `plan.md`,
+  `tasks.md`).
+- **Escribe:** `spec.md` en `IN_REVIEW`, actualiza `plan.md` y añade tareas o
+  requisitos afectados.
+- **No implementa:** devuelve a `/sdd-execution` cuando el usuario ya autorizó.
+- **Vuelve a:** `/sdd-spec-clarify` antes de rediseñar el contrato modificado.
+
+### Fase 6 · Apoyo
+
+#### 10. `/extended` — Dirección visual y experiencia · **opcional**
+
+Guía para definir diseño, accesibilidad y validación visual cuando hay interfaz.
+
+- **Requiere escrito:** constitución y el módulo en definición o diseño.
+- **No escribe:** requisitos ni código. Aplica sus criterios dentro de
+  `/sdd-spec-assisted` y `/sdd-plan-tecnico`.
+- **Puede escribir:** `docs/operations-guide.md` si cambia una operación de usuario.
+
+#### 11. `/doc-deploy` — Documentación de despliegue · **opcional**
+
+Genera la guía operativa de la infraestructura real.
+
+- **Requiere escrito:** plan, configuración, scripts y empaquetado existentes.
+- **Escribe:** la suite de documentos de despliegue (`00_RESUMEN_GENERAL.md` a
+  `06_APAGAR_Y_REACTIVAR.md`, más `07_FLUJO_VISUAL_DESPLIEGUE.html` opcional).
+- **Alcance:** no despliega, firma ni publica; solo documenta.
 
 Los cambios pequeños usan documentos compactos y pueden recorrer fases en una
 misma sesión. Los críticos agregan análisis de seguridad, compatibilidad,
