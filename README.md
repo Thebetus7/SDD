@@ -74,7 +74,7 @@ Cada cliente recibe adaptadores breves que apuntan a `.sdd/workflows/`. Las regl
 persistentes no contienen el manual entero ni activan todos los workflows por un
 glob universal. Versionar `.sdd/core.md`, `.sdd/catalog.json`, `.sdd/workflows/` y
 `.sdd/tools/` en el proyecto destino para compartir la misma versión. Excluir
-`.sdd/backups/`, que puede contener configuración previa del equipo.
+`.sdd/backups/`, que puede contener configuración previa del equipo. hola
 
 ## Flujo de trabajo
 
